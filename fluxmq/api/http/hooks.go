@@ -21,6 +21,7 @@ const (
 	hookAuthOnSubscribe   = "auth_on_subscribe"
 	hookAuthOnUnsubscribe = "auth_on_unsubscribe"
 
+	hookProtocolMQTT    = "mqtt"
 	hookProtocolAMQP091 = "amqp091"
 )
 
@@ -91,10 +92,11 @@ func resolveHookTopic(ctx context.Context, parser messaging.TopicParser, req hoo
 
 	hook := strings.ToLower(strings.TrimSpace(req.Hook))
 	topic := req.Topic
-	// A shared subscription is resolved by its inner filter, and the
-	// "$share/<group>/" prefix is restored on the rewritten topic.
+	// An MQTT shared subscription is resolved by its inner filter, and the
+	// "$share/<group>/" prefix is restored on the rewritten topic. Other
+	// protocols pass literal names (such as AMQP queues) that are left as is.
 	var sharePrefix string
-	if hook == hookAuthOnSubscribe || hook == hookAuthOnUnsubscribe {
+	if isMQTTSubscription(hook, req.Protocol) {
 		var err error
 		if sharePrefix, topic, err = messaging.SplitSharedFilter(topic); err != nil {
 			return "", err
@@ -133,6 +135,13 @@ func isMessageTopic(topic string) bool {
 	topic = strings.TrimSpace(topic)
 	topic = strings.TrimPrefix(topic, "/")
 	return strings.HasPrefix(topic, string(messaging.MsgTopicPrefix)+"/")
+}
+
+func isMQTTSubscription(hook, protocol string) bool {
+	if hook != hookAuthOnSubscribe && hook != hookAuthOnUnsubscribe {
+		return false
+	}
+	return strings.ToLower(strings.TrimSpace(protocol)) == hookProtocolMQTT
 }
 
 func isInternalMessageConsumer(req hookRequest) bool {

@@ -140,7 +140,7 @@ func TestHooksHandlerRewritesSharedSubscriptionFilter(t *testing.T) {
 	}
 	for _, hook := range []string{hookAuthOnSubscribe, hookAuthOnUnsubscribe} {
 		parser.subscribeCalled = false
-		req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"`+hook+`","topic":"$share/billing/m/utility/c/meters/meters/#"}`))
+		req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"`+hook+`","protocol":"mqtt","topic":"$share/billing/m/utility/c/meters/meters/#"}`))
 		w := httptest.NewRecorder()
 
 		MakeHooksHandler(parser).ServeHTTP(w, req)
@@ -156,17 +156,21 @@ func TestHooksHandlerRewritesSharedSubscriptionFilter(t *testing.T) {
 
 func TestHooksHandlerSharedSubscriptionEdgeCases(t *testing.T) {
 	cases := []struct {
-		desc   string
-		topic  string
-		result string
+		desc     string
+		protocol string
+		topic    string
+		result   string
 	}{
-		{desc: "malformed shared subscription", topic: "$share//m/d1/c/ch1", result: hookResultDeny},
-		{desc: "shared non-magistrala filter", topic: "$share/g/other/topic", result: hookResultOK},
+		{desc: "malformed shared subscription", protocol: "mqtt", topic: "$share//m/d1/c/ch1", result: hookResultDeny},
+		{desc: "shared non-magistrala filter", protocol: "mqtt", topic: "$share/g/other/topic", result: hookResultOK},
+		{desc: "AMQP 0-9-1 queue named like a shared subscription", protocol: "amqp091", topic: "$share/billing", result: hookResultOK},
+		{desc: "AMQP 1.0 address named like a shared subscription", protocol: "amqp", topic: "$share/billing", result: hookResultOK},
+		{desc: "AMQP queue with a shared prefix and message topic", protocol: "amqp091", topic: "$share/g/m/d1/c/ch1", result: hookResultOK},
 	}
 	for _, tc := range cases {
 		t.Run(tc.desc, func(t *testing.T) {
 			parser := &fakeHookParser{err: errors.New("should not parse")}
-			req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"auth_on_subscribe","topic":"`+tc.topic+`"}`))
+			req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"auth_on_subscribe","protocol":"`+tc.protocol+`","topic":"`+tc.topic+`"}`))
 			w := httptest.NewRecorder()
 
 			MakeHooksHandler(parser).ServeHTTP(w, req)

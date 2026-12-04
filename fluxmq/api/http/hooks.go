@@ -88,7 +88,19 @@ func resolveHookTopic(ctx context.Context, parser messaging.TopicParser, req hoo
 	if isInternalMessageConsumer(req) {
 		return "", nil
 	}
-	if !isMessageTopic(req.Topic) {
+
+	hook := strings.ToLower(strings.TrimSpace(req.Hook))
+	topic := req.Topic
+	// A shared subscription is resolved by its inner filter, and the
+	// "$share/<group>/" prefix is restored on the rewritten topic.
+	var sharePrefix string
+	if hook == hookAuthOnSubscribe || hook == hookAuthOnUnsubscribe {
+		var err error
+		if sharePrefix, topic, err = messaging.SplitSharedFilter(topic); err != nil {
+			return "", err
+		}
+	}
+	if !isMessageTopic(topic) {
 		return "", nil
 	}
 	if parser == nil {
@@ -99,11 +111,11 @@ func resolveHookTopic(ctx context.Context, parser messaging.TopicParser, req hoo
 	var topicType messaging.TopicType
 	var err error
 
-	switch strings.ToLower(strings.TrimSpace(req.Hook)) {
+	switch hook {
 	case hookAuthOnPublish:
-		workspaceID, channelID, subtopic, topicType, err = parser.ParsePublishTopic(ctx, req.Topic, true)
+		workspaceID, channelID, subtopic, topicType, err = parser.ParsePublishTopic(ctx, topic, true)
 	case hookAuthOnSubscribe, hookAuthOnUnsubscribe:
-		workspaceID, channelID, subtopic, topicType, err = parser.ParseSubscribeTopic(ctx, req.Topic, true)
+		workspaceID, channelID, subtopic, topicType, err = parser.ParseSubscribeTopic(ctx, topic, true)
 	default:
 		return "", nil
 	}
@@ -114,7 +126,7 @@ func resolveHookTopic(ctx context.Context, parser messaging.TopicParser, req hoo
 		return "", nil
 	}
 
-	return messaging.EncodeTopic(workspaceID, channelID, subtopic), nil
+	return sharePrefix + messaging.EncodeTopic(workspaceID, channelID, subtopic), nil
 }
 
 func isMessageTopic(topic string) bool {

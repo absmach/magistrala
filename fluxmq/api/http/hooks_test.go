@@ -130,3 +130,53 @@ func TestHooksHandlerDeniesUnresolvedMGTopic(t *testing.T) {
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&res))
 	require.Equal(t, hookResultDeny, res.Result)
 }
+
+func TestHooksHandlerRewritesSharedSubscriptionFilter(t *testing.T) {
+	parser := &fakeHookParser{
+		workspaceID: "26ad5c3f-cd91-4ff0-9685-0c3115643174",
+		channelID:   "cdc8f55f-0c54-4a9f-b4aa-8c69d4a8ce15",
+		subtopic:    "meters/#",
+		topicType:   messaging.MessageType,
+	}
+	for _, hook := range []string{hookAuthOnSubscribe, hookAuthOnUnsubscribe} {
+		parser.subscribeCalled = false
+		req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"`+hook+`","topic":"$share/billing/m/utility/c/meters/meters/#"}`))
+		w := httptest.NewRecorder()
+
+		MakeHooksHandler(parser).ServeHTTP(w, req)
+
+		require.Equal(t, 200, w.Code)
+		require.True(t, parser.subscribeCalled)
+		var res hookResponse
+		require.NoError(t, json.NewDecoder(w.Body).Decode(&res))
+		require.Equal(t, hookResultOK, res.Result)
+		require.Equal(t, "$share/billing/m/26ad5c3f-cd91-4ff0-9685-0c3115643174/c/cdc8f55f-0c54-4a9f-b4aa-8c69d4a8ce15/meters/#", res.Topic)
+	}
+}
+
+func TestHooksHandlerSharedSubscriptionEdgeCases(t *testing.T) {
+	cases := []struct {
+		desc   string
+		topic  string
+		result string
+	}{
+		{desc: "malformed shared subscription", topic: "$share//m/d1/c/ch1", result: hookResultDeny},
+		{desc: "shared non-magistrala filter", topic: "$share/g/other/topic", result: hookResultOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.desc, func(t *testing.T) {
+			parser := &fakeHookParser{err: errors.New("should not parse")}
+			req := httptest.NewRequest("POST", "/hooks", strings.NewReader(`{"hook":"auth_on_subscribe","topic":"`+tc.topic+`"}`))
+			w := httptest.NewRecorder()
+
+			MakeHooksHandler(parser).ServeHTTP(w, req)
+
+			require.Equal(t, 200, w.Code)
+			require.False(t, parser.subscribeCalled)
+			var res hookResponse
+			require.NoError(t, json.NewDecoder(w.Body).Decode(&res))
+			require.Equal(t, tc.result, res.Result)
+			require.Empty(t, res.Topic)
+		})
+	}
+}

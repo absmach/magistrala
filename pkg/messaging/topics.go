@@ -280,6 +280,9 @@ func ParsePublishSubtopic(subtopic string) (parseSubTopic string, err error) {
 	return subtopic, nil
 }
 
+// ParseSubscribeTopic parses a subscription filter literally. An MQTT shared
+// subscription must be unwrapped with SplitSharedFilter first, by a caller that
+// knows the filter is MQTT.
 func ParseSubscribeTopic(topic string) (workspaceID string, chanID string, subtopic string, topicType TopicType, err error) {
 	workspaceID, chanID, subtopic, topicType, err = ParseTopic(topic)
 	if err != nil {
@@ -291,6 +294,25 @@ func ParseSubscribeTopic(topic string) (workspaceID string, chanID string, subto
 	}
 
 	return workspaceID, chanID, subtopic, topicType, nil
+}
+
+// sharePrefix marks an MQTT 5 shared subscription: $share/<group>/<filter>.
+const sharePrefix = "$share/"
+
+// SplitSharedFilter splits a shared subscription into its "$share/<group>/"
+// prefix and the filter it applies to, so the filter is authorized and
+// resolved exactly like a plain subscription. Other topics are returned
+// unchanged with an empty prefix.
+func SplitSharedFilter(topic string) (prefix, filter string, err error) {
+	rest, ok := strings.CutPrefix(topic, sharePrefix)
+	if !ok {
+		return "", topic, nil
+	}
+	group, filter, ok := strings.Cut(rest, "/")
+	if !ok || group == "" || filter == "" || strings.ContainsAny(group, mqttWildcards) {
+		return "", "", ErrMalformedTopic
+	}
+	return sharePrefix + group + "/", filter, nil
 }
 
 func ParseSubscribeSubtopic(subtopic string) (parseSubTopic string, err error) {

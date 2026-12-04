@@ -97,7 +97,10 @@ func (s *connectServer) Authorize(ctx context.Context, req *connect.Request[auth
 	case connections.Publish:
 		workspaceID, channelID, _, topicType, err = s.parser.ParsePublishTopic(ctx, req.Msg.GetTopic(), true)
 	case connections.Subscribe:
-		workspaceID, channelID, _, topicType, err = s.parser.ParseSubscribeTopic(ctx, req.Msg.GetTopic(), true)
+		var filter string
+		if filter, err = subscribeFilter(req.Msg); err == nil {
+			workspaceID, channelID, _, topicType, err = s.parser.ParseSubscribeTopic(ctx, filter, true)
+		}
 	}
 	if err != nil {
 		if shouldDenyAuthorize(err) {
@@ -153,6 +156,19 @@ func (s *connectServer) Authorize(ctx context.Context, req *connect.Request[auth
 	}
 
 	return connect.NewResponse(&authv1.AuthzRes{Authorized: res.GetAuthorized()}), nil
+}
+
+// subscribeFilter returns the filter a subscription is authorized by. Only an
+// MQTT shared subscription is unwrapped, once, to the filter inside
+// "$share/<group>/". Other protocols, and brokers too old to send one, pass
+// literal names: a "$share/" prefix there is part of the name, and unwrapping
+// it would authorize a different resource from the one the broker opens.
+func subscribeFilter(req *authv1.AuthzReq) (string, error) {
+	if req.GetProtocol() != authv1.Protocol_PROTOCOL_MQTT {
+		return req.GetTopic(), nil
+	}
+	_, filter, err := messaging.SplitSharedFilter(req.GetTopic())
+	return filter, err
 }
 
 func shouldTryWorkspaceAuth(msg *authv1.AuthnReq, username, password string) bool {

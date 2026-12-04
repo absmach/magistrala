@@ -280,11 +280,10 @@ func ParsePublishSubtopic(subtopic string) (parseSubTopic string, err error) {
 	return subtopic, nil
 }
 
+// ParseSubscribeTopic parses a subscription filter literally. An MQTT shared
+// subscription must be unwrapped with SplitSharedFilter first, by a caller that
+// knows the filter is MQTT.
 func ParseSubscribeTopic(topic string) (workspaceID string, chanID string, subtopic string, topicType TopicType, err error) {
-	_, topic, err = SplitSharedFilter(topic)
-	if err != nil {
-		return "", "", "", InvalidType, err
-	}
 	workspaceID, chanID, subtopic, topicType, err = ParseTopic(topic)
 	if err != nil {
 		return "", "", "", InvalidType, err

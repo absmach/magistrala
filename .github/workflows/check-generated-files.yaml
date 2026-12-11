@@ -4,6 +4,9 @@
 name: Check the consistency of generated files
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - main

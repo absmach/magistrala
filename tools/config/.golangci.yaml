@@ -101,6 +101,7 @@ linters:
           - godot
         path: cli/commands_test.go
       - linters:
+          - errchkjson
           - goconst
         path: (.+)_test\.go$
       - path: (.+)\.go$

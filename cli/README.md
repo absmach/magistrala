@@ -14,9 +14,9 @@ The binary is written to `build/cli`.
 
 ## Configuration
 
-The CLI reuses the Atom endpoint and token variables the rest of the deployment
-already sets, so a shell that has sourced `docker/.env` is configured for local
-GraphQL access:
+The CLI works against a local `make run_latest` stack without configuration. Do
+not source `docker/.env` for it: the `ATOM_URL` there is only reachable from
+inside the Compose network. To use another endpoint or token, set:
 
 | Variable              | Purpose                                             |
 | --------------------- | --------------------------------------------------- |
@@ -32,7 +32,7 @@ when an interactive command needs a different request timeout.
 Both settings also have flags, which win over the environment:
 
 ```bash
-./build/cli --graphql-url http://localhost:8080/graphql --token "$ATOM_ADMIN_TOKEN" workspaces list
+./build/cli --graphql-url http://localhost:8080/graphql --token "$TOKEN" workspaces list
 ```
 
 `--graphql-url` also configures the `pkg/atom` client behind `devices`,
@@ -52,6 +52,14 @@ These persistent flags apply to every listing command:
 
 ```bash
 ./build/cli login admin 12345678
+```
+
+Login prints a JSON response and does not store the token. Capture it, here with
+[jq](https://jqlang.org/), and pass it to later commands:
+
+```bash
+TOKEN=$(./build/cli login admin 12345678 | jq -r .token)
+./build/cli --token "$TOKEN" workspaces list
 ```
 
 Tenant-scoped credentials can pass either a tenant ID or alias:

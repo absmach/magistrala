@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright (c) Abstract Machines
 SPDX-License-Identifier: Apache-2.0 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 4040 680" role="img" aria-label="Magistrala">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -140 4280 920" role="img" aria-label="Magistrala">
+<rect x="-140" y="-140" width="4280" height="920" rx="120" fill="#ffffff"/>
 <g transform="translate(0.000000,640.000000) scale(0.100000,-0.100000)"
-fill="#ffffff" stroke="none">
+fill="#000000" stroke="none">
 <path d="M3293 6360 c-12 -5 -26 -18 -32 -29 -8 -14 -11 -942 -11 -3110 l0
 -3090 22 -15 c20 -14 130 -16 980 -16 946 0 958 0 978 20 20 20 20 28 18 3120
 -3 2526 -5 3101 -16 3112 -16 16 -1901 23 -1939 8z M7225 6355 c-816 -107

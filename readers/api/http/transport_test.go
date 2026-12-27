@@ -141,6 +141,21 @@ func TestListMessagesRejectsOutOfRangeTimeBounds(t *testing.T) {
 	}
 }
 
+func TestListMessagesRejectsUnusableValue(t *testing.T) {
+	for _, value := range []string{"NaN", "Inf", "-Inf"} {
+		r := httptest.NewRequest("GET", "/?v="+value, nil)
+		r.Header.Set("Authorization", "Bearer token")
+		decoded, err := decodeList(context.Background(), r)
+		require.NoError(t, err)
+		req := decoded.(listMessagesReq)
+		req.chanID = e2eChanID
+
+		// No authn/repo expectations: validate() must reject before either is reached.
+		_, err = newTestDeps(t).endpoint(context.Background(), req)
+		assert.ErrorContains(t, err, "invalid query parameters", value)
+	}
+}
+
 func tokenReq(publisher string, publishers []string) listMessagesReq {
 	return listMessagesReq{
 		chanID:    e2eChanID,

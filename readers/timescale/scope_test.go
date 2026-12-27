@@ -6,6 +6,7 @@ package timescale_test
 import (
 	"context"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -227,5 +228,23 @@ func TestReadWithDeviceScopeSelfPublishedBaseName(t *testing.T) {
 			assert.Nil(t, err, fmt.Sprintf("expected no error got %s", err))
 			assert.ElementsMatch(t, fromSenml(tc.expected), page.Messages)
 		})
+	}
+}
+
+// The API refuses such values. Should one get here all the same, it must not
+// take the caller's scope away with it.
+func TestReadByUnusableValueKeepsScope(t *testing.T) {
+	chanID, mine, theirs := testsutil.GenerateUUID(t), testsutil.GenerateUUID(t), testsutil.GenerateUUID(t)
+	now := float64(time.Now().Unix())
+	require.Nil(t, twriter.New(db).ConsumeBlocking(context.TODO(), []senml.Message{
+		{Channel: chanID, Publisher: mine, Protocol: mqttProt, Name: "a", Time: now, Value: &v},
+		{Channel: chanID, Publisher: theirs, Protocol: mqttProt, Name: "b", Time: now + 1, Value: &v},
+	}))
+	scope := &readers.DeviceScope{PublisherIDs: []string{mine}, SelfPublisherIDs: []string{mine}}
+	for _, value := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		page, err := treader.New(db).ReadAll(chanID, readers.PageMetadata{Limit: 10, Value: value, DeviceScope: scope})
+		require.Nil(t, err)
+		assert.Empty(t, page.Messages, "value %v", value)
+		assert.Zero(t, page.Total, "value %v", value)
 	}
 }

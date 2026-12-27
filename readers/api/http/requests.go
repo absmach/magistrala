@@ -58,6 +58,10 @@ func (req listMessagesReq) validate() error {
 		return apiutil.ErrInvalidTimeRange
 	}
 
+	if !readers.ValidValue(req.pageMeta.Value) {
+		return apiutil.ErrInvalidQueryParams
+	}
+
 	if req.pageMeta.Comparator != "" &&
 		req.pageMeta.Comparator != readers.EqualKey &&
 		req.pageMeta.Comparator != readers.LowerThanKey &&

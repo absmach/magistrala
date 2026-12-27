@@ -174,6 +174,11 @@ func (tr postgresRepository) ListDeviceGateways(chanID, deviceID string, rpm rea
 	return pgutil.DeviceStats(tr.db, defTable, chanID, messageFieldDeviceID, deviceID, messageFieldPublisher, false, rpm)
 }
 
+// matchNothing is the WHERE clause when the filters cannot be read. The
+// caller's DeviceScope is one of them, so leaving them out would show more than
+// the caller may see.
+const matchNothing = `FALSE`
+
 // fmtCondition builds the WHERE clause. timeColumn is the column the from/to
 // bounds apply to: "time" for SenML and "created" for a JSON format, whose
 // table has no "time" column.
@@ -183,10 +188,10 @@ func fmtCondition(chanID string, rpm readers.PageMetadata, timeColumn string) st
 	var query map[string]any
 	meta, err := json.Marshal(rpm)
 	if err != nil {
-		return condition
+		return matchNothing
 	}
 	if err := json.Unmarshal(meta, &query); err != nil {
-		return condition
+		return matchNothing
 	}
 
 	_, hasPublishers := query[messageFieldPublishers]

@@ -3,7 +3,10 @@
 
 package readers
 
-import "errors"
+import (
+	"errors"
+	"math"
+)
 
 const (
 	// EqualKey represents the equal comparison operator key.
@@ -211,6 +214,12 @@ func (s *DeviceScope) Devices() []string {
 // Empty reports whether the scope admits no devices at all.
 func (s *DeviceScope) Empty() bool {
 	return s != nil && len(s.PublisherIDs) == 0 && len(s.DeviceIDs) == 0
+}
+
+// ValidValue reports whether v can be compared with stored values. NaN and the
+// infinities cannot, and have no JSON form, which the WHERE builders rely on.
+func ValidValue(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
 // ParseValueComparator convert comparison operator keys into mathematic anotation.
